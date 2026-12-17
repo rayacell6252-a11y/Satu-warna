@@ -1,0 +1,38 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Satu Warna</title>
+<style>
+body{margin:0;padding:16px;background:#232046;color:#fff;font:16px system-ui,sans-serif;max-width:520px;margin:auto}
+input,button{font:inherit;padding:12px;border-radius:10px;border:0;margin:4px 0}input{width:100%;box-sizing:border-box}
+button{background:#fff;color:#232046;font-weight:700}button:disabled{opacity:.4}
+.box{background:#34305f;border-radius:14px;padding:12px;margin:10px 0}.now{outline:3px solid #ffd23f}
+.k{width:66px;height:96px;border:4px solid #fff;margin:3px;font-size:17px;color:#fff}
+.merah{background:#d7263d}.kuning{background:#b98500}.hijau{background:#1b8a4b}.biru{background:#2067c9}.hitam{background:#111}
+#hand{display:flex;flex-wrap:wrap;justify-content:center}#err{color:#ffd23f;min-height:20px}
+</style><h1>Satu Warna</h1><div id="err"></div><div id="app"></div>
+<script>
+const $=i=>document.getElementById(i),C=['merah','kuning','hijau','biru'];
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let me=JSON.parse(sessionStorage.getItem('sw')||'null'),satu=false,pick=null,last='';
+async function api(o){const r=await(await fetch('/',{method:'POST',body:JSON.stringify({...me,...o})})).json();if(r.error){$('err').textContent=r.error;return null}return r}
+function home(){const code=new URLSearchParams(location.search).get('room')||'';
+$('app').innerHTML=`<div class="box"><b>Cara masuk room</b><ol><li>Isi namamu.</li><li>Yang pertama tekan <b>Buat room</b> (jadi host).</li><li>Host kirim kode atau link room ke grup WA.</li><li>Teman buka link, isi nama, tekan <b>Gabung</b>.</li><li>Host tekan <b>Mulai</b> kalau sudah 4–7 orang.</li></ol></div>
+<input id="nm" placeholder="Nama kamu" maxlength="14"><button onclick="enter('create')">Buat room</button>
+<input id="cd" placeholder="Kode room" maxlength="4" value="${esc(code)}"><button onclick="enter('join')">Gabung</button>`}
+async function enter(a){me=null;const r=await api({a,name:$('nm').value,code:$('cd').value});if(r){me=r;sessionStorage.setItem('sw',JSON.stringify(r));$('err').textContent='';last='';poll()}}
+async function send(o){$('err').textContent='';if(await api(o)){satu=false;pick=null;last='';poll()}}
+function play(i,hitam){if(hitam){pick=i;last='';poll()}else send({a:'play',i,satu})}
+function leave(){sessionStorage.removeItem('sw');me=null;$('err').textContent='';home()}
+function share(){const u=location.origin+'/?room='+me.code;window.open('https://wa.me/?text='+encodeURIComponent('Ayo main! Kode room '+me.code+' '+u))}
+function draw(s){const host=s.me===0,my=s.on&&s.turn===s.me;
+let h=`<div class="box">Kode room: <b style="font-size:26px">${s.code}</b> <button onclick="share()">Kirim ke WA</button></div>
+<div class="box">${s.players.map((p,i)=>`<div class="${s.on&&i===s.turn?'box now':''}">${esc(p.name)}${i===s.me?' (kamu)':''}${i===0?' 👑':''}${s.top?' — '+p.n+' kartu':''}</div>`).join('')}</div>`;
+if(!s.on){if(s.win)h+=`<h2>🏆 ${esc(s.win)} menang!</h2>`;
+h+=`<p>Cara teman masuk: buka link dari tombol WA, atau buka web ini, isi nama, ketik kode <b>${s.code}</b>, tekan Gabung.</p><p>${s.players.length}/7 pemain (minimal 4)</p>`+(host?`<button onclick="send({a:'start'})" ${s.players.length<4?'disabled':''}>${s.win?'Main lagi':'Mulai'}</button>`:'<p>Menunggu host…</p>')}
+else{h+=`<p>${esc(s.log)}</p><div style="text-align:center"><button class="k ${s.top.c}">${s.top.v}</button><br>Warna: <b>${s.color}</b> ${s.dir>0?'↓':'↑'}<h3>${my?'Giliran kamu!':'Giliran '+esc(s.players[s.turn].name)}</h3></div>`;
+if(pick!==null&&my)h+=`<div class="box">Pilih warna: ${C.map(c=>`<button class="${c}" style="color:#fff" onclick="send({a:'play',i:pick,color:'${c}',satu})">${c}</button>`).join(' ')}</div>`;
+h+=`<div id="hand">${s.hand.map((k,i)=>`<button class="k ${k.c}" ${k.ok?'':'disabled'} onclick="play(${i},${k.c==='hitam'})">${k.v}</button>`).join('')}</div>
+<button onclick="send({a:'draw'})" ${my&&!s.drew?'':'disabled'}>Ambil kartu</button> <button onclick="send({a:'pass'})" ${my&&s.drew?'':'disabled'}>Lewat</button>
+<button onclick="satu=!satu;last='';poll()">${satu?'✅ ':''}SATU!</button><p>Kartu sisa 2? Tekan SATU! sebelum main, kalau lupa +2.</p>`+(host?`<button onclick="send({a:'skip'})">Lewati pemain AFK</button>`:'')}
+$('app').innerHTML=h+'<p><button onclick="leave()">Keluar</button></p>'}
+async function poll(){if(!me)return;try{const s=await api({a:'state'});if(!s){if($('err').textContent.includes('tidak'))leave();return}const j=JSON.stringify(s);if(j!==last){last=j;draw(s)}}catch{$('err').textContent='Koneksi putus, mencoba lagi…'}}
+home();poll();setInterval(poll,1500);
+</script></html>
